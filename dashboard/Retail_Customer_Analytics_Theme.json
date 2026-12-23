@@ -1,0 +1,23 @@
+{
+  "name": "Retail Customer Analytics",
+  "dataColors": ["#4C78A8", "#59A14F", "#F28E2B", "#E15759", "#76B7B2", "#BAB0AC", "#17365D", "#8064A2"],
+  "background": "#FFFFFF",
+  "foreground": "#17365D",
+  "tableAccent": "#4C78A8",
+  "good": "#59A14F",
+  "neutral": "#F28E2B",
+  "bad": "#E15759",
+  "textClasses": {
+    "callout": {"fontFace": "Segoe UI Semibold", "fontSize": 26, "color": "#17365D"},
+    "title": {"fontFace": "Microsoft YaHei", "fontSize": 13, "color": "#17365D"},
+    "header": {"fontFace": "Microsoft YaHei", "fontSize": 11, "color": "#17365D"},
+    "label": {"fontFace": "Microsoft YaHei", "fontSize": 10, "color": "#364B61"}
+  },
+  "visualStyles": {
+    "page": {
+      "*": {
+        "background": [{"color": {"solid": {"color": "#F5F7FA"}}, "transparency": 0}]
+      }
+    }
+  }
+}
