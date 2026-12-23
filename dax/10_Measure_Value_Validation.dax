@@ -1,0 +1,129 @@
+// Retail Customer Analytics | Step 29.3.8.2
+// Run the entire query in DAX Query View. No model changes.
+// Snapshot baselines from QA and previous query outputs.
+// Counts are exact. Ratios use unrounded inputs where available.
+// Display-only benchmarks are checked at the reported precision.
+DEFINE
+    VAR CampaignRows =
+        SUMMARIZECOLUMNS(
+            DimCampaign[campaign],
+            "@m55", [Selected Campaign Redemptions],
+            "@m56", [Campaign Redemption Share],
+            "@m57", [Campaign Assignment Share],
+            "@m58", [Campaign Redemption Rank],
+            "@m59", [Campaign Cumulative Redemptions],
+            "@m60", [Campaign Cumulative Share],
+            "@m61", [Campaign Redemption Order],
+            "@m62", [Campaign Cumulative Assignment Share],
+            "@m63", [Campaign Cumulative Campaign Share]
+        )
+    // Filter AFTER calculating over the full campaign selection.
+    VAR TargetRow = FILTER(CampaignRows, DimCampaign[campaign] = 16)
+    VAR Benchmarks =
+        {
+            // Folder, metric, scope, actual, expected, absolute tolerance
+            ("01", "Households", "Overall", [Households], 2500, 0),
+            ("01", "Campaigns", "Overall", [Campaigns], 30, 0),
+            ("01", "Assignments", "Overall", [Assignments], 7208, 0),
+            ("01", "Assigned Households", "Overall", [Assigned Households], 1584, 0),
+            ("01", "Configured Coupons", "Overall", [Configured Coupons], 1397, 0),
+            ("01", "Distinct Coupon UPCs", "Overall", [Distinct Coupon UPCs], 1135, 0),
+            ("02", "Unassigned Households", "Overall", [Unassigned Households], 916, 0),
+            ("02", "Household Coverage Rate", "Overall", [Household Coverage Rate], 1584/2500, 0.00000001),
+            ("02", "Responding Assignments", "Overall", [Responding Assignments], 889, 0),
+            ("02", "Non-responding Assignments", "Overall", [Non-responding Assignments], 6319, 0),
+            ("02", "Responding Households", "Overall", [Responding Households], 434, 0),
+            ("02", "Assignment Response Rate", "Overall", [Assignment Response Rate], 889/7208, 0.00000001),
+            ("02", "Household Response Rate", "Overall", [Household Response Rate], 434/1584, 0.00000001),
+            ("02", "Redemption Records", "Overall", [Redemption Records], 2318, 0),
+            ("03", "Redeemed Coupon Configurations", "Overall", [Redeemed Coupon Configurations], 643, 0),
+            ("03", "Unused Coupon Configurations", "Overall", [Unused Coupon Configurations], 754, 0),
+            ("03", "Coupon Configuration Utilisation", "Overall", [Coupon Configuration Utilisation], 643/1397, 0.00000001),
+            ("03", "Coupon Redemption Records", "Overall", [Coupon Redemption Records], 2318, 0),
+            ("03", "Redeemed Coupon UPCs", "Overall", [Redeemed Coupon UPCs], 556, 0),
+            ("03", "Redemptions per Configuration", "Overall", [Redemptions per Configuration], 2318/1397, 0.00000001),
+            ("03", "Redemptions per Redeemed Configuration", "Overall", [Redemptions per Redeemed Configuration], 2318/643, 0.00000001),
+            ("03", "Cross-Campaign Coupon UPCs", "Overall", [Cross-Campaign Coupon UPCs], 171, 0),
+            ("04", "RFM Monetary", "Overall", [RFM Monetary], 4646852.62, 0.005000001),
+            ("04", "RFM Frequency", "Overall", [RFM Frequency], 154910, 0),
+            ("04", "Average Recency", "Overall", [Average Recency], 25.58, 0.005000001),
+            ("04", "Average Frequency", "Overall", [Average Frequency], 154910/2500, 0.00000001),
+            ("04", "Average Monetary", "Overall", [Average Monetary], 4646852.62/2500, 0.00000001),
+            ("04", "RFM Basket Value", "Overall", [RFM Basket Value], 4646852.62/154910, 0.00000001),
+            ("04", "Sales Contribution", "Overall", [Sales Contribution], 1, 0),
+            ("04", "Frequency Contribution", "Overall", [Frequency Contribution], 1, 0),
+            ("04", "Household Share", "Overall", [Household Share], 1, 0),
+            ("04", "Customer Value Index", "Overall", [Customer Value Index], 1, 0),
+            ("05", "Paired Assignments", "Overall", [Paired Assignments], 7108, 0),
+            ("05", "Paired Pre Daily Sales", "Overall", [Paired Pre Daily Sales], 9.47, 0.005000001),
+            ("05", "Paired During Daily Sales", "Overall", [Paired During Daily Sales], 9.55, 0.005000001),
+            ("05", "Paired Sales Change Rate", "Overall", [Paired Sales Change Rate], 0.0081, 0.000050001),
+            ("05", "Complete Window Assignments", "Overall", [Complete Window Assignments], 6477, 0),
+            ("05", "Pre Daily Sales", "Overall", [Pre Daily Sales], 9.09, 0.005000001),
+            ("05", "During Daily Sales", "Overall", [During Daily Sales], 9.20, 0.005000001),
+            ("05", "Post Daily Sales", "Overall", [Post Daily Sales], 8.97, 0.005000001),
+            ("05", "Pre to During Sales Change Rate", "Overall", [Pre to During Sales Change Rate], 0.0124, 0.000050001),
+            ("05", "Pre to Post Sales Change Rate", "Overall", [Pre to Post Sales Change Rate], -0.0133, 0.000050001),
+            ("06", "During Clean Assignments", "Overall", [During Clean Assignments], 2928, 0),
+            ("06", "During Clean Pre Sales", "Overall", [During Clean Pre Sales], 6.88, 0.005000001),
+            ("06", "During Clean During Sales", "Overall", [During Clean During Sales], 6.92, 0.005000001),
+            ("06", "During Clean Post Sales", "Overall", [During Clean Post Sales], 6.74, 0.005000001),
+            ("06", "During Clean Pre to During Rate", "Overall", [During Clean Pre to During Rate], 0.0057, 0.000050001),
+            ("06", "During Clean Pre to Post Rate", "Overall", [During Clean Pre to Post Rate], -0.0203, 0.000050001),
+            ("06", "Strict Clean Assignments", "Overall", [Strict Clean Assignments], 2122, 0),
+            ("06", "Strict Clean Pre Sales", "Overall", [Strict Clean Pre Sales], 5.71, 0.005000001),
+            ("06", "Strict Clean During Sales", "Overall", [Strict Clean During Sales], 5.77, 0.005000001),
+            ("06", "Strict Clean Post Sales", "Overall", [Strict Clean Post Sales], 5.61, 0.005000001),
+            ("06", "Strict Clean Pre to During Rate", "Overall", [Strict Clean Pre to During Rate], 0.0102, 0.000050001),
+            ("06", "Strict Clean Pre to Post Rate", "Overall", [Strict Clean Pre to Post Rate], -0.0176, 0.000050001),
+            ("07", "Selected Campaign Redemptions", "Campaign 16", MAXX(TargetRow, [@m55]), 2318, 0),
+            ("07", "Campaign Redemption Share", "Campaign 16", MAXX(TargetRow, [@m56]), 43/2318, 0.00000001),
+            ("07", "Campaign Assignment Share", "Campaign 16", MAXX(TargetRow, [@m57]), 188/7208, 0.00000001),
+            ("07", "Campaign Redemption Rank", "Campaign 16", MAXX(TargetRow, [@m58]), 10, 0),
+            ("07", "Campaign Cumulative Redemptions", "Campaign 16", MAXX(TargetRow, [@m59]), 2090, 0),
+            ("07", "Campaign Cumulative Share", "Campaign 16", MAXX(TargetRow, [@m60]), 2090/2318, 0.00000001),
+            ("07", "Campaign Redemption Order", "Campaign 16", MAXX(TargetRow, [@m61]), 11, 0),
+            ("07", "Campaign Cumulative Assignment Share", "Campaign 16", MAXX(TargetRow, [@m62]), 5191/7208, 0.00000001),
+            ("07", "Campaign Cumulative Campaign Share", "Campaign 16", MAXX(TargetRow, [@m63]), 11/30, 0.00000001),
+            ("07", "Top 3 Campaign Redemption Share", "Overall", [Top 3 Campaign Redemption Share], 1654/2318, 0.00000001),
+            ("07", "Top 5 Campaign Redemption Share", "Overall", [Top 5 Campaign Redemption Share], 1791/2318, 0.00000001)
+        }
+    VAR CheckedRows =
+        SELECTCOLUMNS(
+            Benchmarks,
+            "FolderID", [Value1],
+            "MetricName", [Value2],
+            "TestScope", [Value3],
+            "ActualValue", [Value4],
+            "ExpectedValue", [Value5],
+            "AllowedError", [Value6],
+            "FailedFlag", IF(ISBLANK([Value4]) || ABS([Value4] - [Value5]) > [Value6], 1, 0)
+        )
+
+// 1. Expected: 65 / 65 / 0 / PASS
+EVALUATE
+ROW(
+    "Tested", COUNTROWS(CheckedRows),
+    "Passed", COUNTROWS(CheckedRows) - SUMX(CheckedRows, [FailedFlag]),
+    "Failed", SUMX(CheckedRows, [FailedFlag]),
+    "Status", IF(COUNTROWS(CheckedRows) = 65 && SUMX(CheckedRows, [FailedFlag]) = 0, "PASS", "REVIEW")
+)
+
+// 2. Exceptions only. Empty is expected when all checks pass.
+EVALUATE
+FILTER(CheckedRows, [FailedFlag] = 1)
+ORDER BY [FolderID], [MetricName]
+
+// 3. Optional format diagnostic. Independent of numerical checks.
+EVALUATE
+SELECTCOLUMNS(
+    FILTER(
+        INFO.VIEW.MEASURES(),
+        [Table] = "_Measures" &&
+        [Name] IN {"Households", "Assignment Response Rate", "Pre Daily Sales", "Top 3 Campaign Redemption Share"}
+    ),
+    "MeasureName", [Name],
+    "StaticFormat", IF(LEN(TRIM([FormatString])) > 0, [FormatString], "(empty)"),
+    "DynamicFormat", IF(LEN(TRIM([FormatStringDefinition])) > 0, "Present", "(empty)")
+)
+ORDER BY [MeasureName]

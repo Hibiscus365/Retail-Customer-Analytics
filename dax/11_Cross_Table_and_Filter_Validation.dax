@@ -1,0 +1,128 @@
+// Step 29.3.8.3 | Run the entire query. Snapshot checks, no model writes.
+DEFINE
+    VAR ByCampaign =
+        SUMMARIZECOLUMNS(
+            DimCampaign[campaign],
+            "@a", [Redemption Records],
+            "@c", [Coupon Redemption Records],
+            "@assigned", [Assignments],
+            "@yes", [Responding Assignments],
+            "@no", [Non-responding Assignments],
+            "@configured", [Configured Coupons],
+            "@used", [Redeemed Coupon Configurations],
+            "@unused", [Unused Coupon Configurations],
+            "@strict", [Strict Clean Assignments],
+            "@clean", [During Clean Assignments],
+            "@full", [Complete Window Assignments],
+            "@paired", [Paired Assignments]
+        )
+    VAR TypeBRows =
+        CALCULATETABLE(
+            SUMMARIZECOLUMNS(
+                DimCampaign[campaign],
+                "@total", [Selected Campaign Redemptions],
+                "@rank", [Campaign Redemption Rank],
+                "@share", [Campaign Redemption Share]
+            ),
+            DimCampaign[campaign_type] = "TypeB"
+        )
+    VAR NonBlank24 =
+        CALCULATE(
+            INT(NOT ISBLANK([Paired Pre Daily Sales])) +
+            INT(NOT ISBLANK([Paired During Daily Sales])) +
+            INT(NOT ISBLANK([Paired Sales Change Rate])) +
+            INT(NOT ISBLANK([Pre Daily Sales])) +
+            INT(NOT ISBLANK([During Daily Sales])) +
+            INT(NOT ISBLANK([Post Daily Sales])) +
+            INT(NOT ISBLANK([Pre to During Sales Change Rate])) +
+            INT(NOT ISBLANK([Pre to Post Sales Change Rate])),
+            DimCampaign[campaign] = 24
+        )
+    VAR RawChecks =
+        {
+            ("Reconciliation", "Campaigns checked",
+                COUNTROWS(ByCampaign), 30),
+            ("Reconciliation", "Redemption mismatches",
+                COALESCE(COUNTROWS(FILTER(ByCampaign, NOT ([@a] == [@c]))), 0), 0),
+            ("Reconciliation", "Absolute redemption difference",
+                SUMX(ByCampaign, ABS([@a] - [@c])), 0),
+            ("Reconciliation", "Assignment partition errors",
+                COUNTROWS(FILTER(ByCampaign, [@assigned] <> [@yes] + [@no])) + 0, 0),
+            ("Reconciliation", "Coupon partition errors",
+                COUNTROWS(FILTER(ByCampaign, [@configured] <> [@used] + [@unused])) + 0, 0),
+            ("Reconciliation", "Sample nesting errors",
+                COUNTROWS(FILTER(ByCampaign, [@strict] > [@clean] || [@clean] > [@full] || [@full] > [@paired] || [@paired] > [@assigned])) + 0, 0),
+            ("Filters", "High-value households",
+                CALCULATE([Households], DimHousehold[final_segment] = "High-value Loyal"), 873),
+            ("Filters", "High-value TypeA assignments",
+                CALCULATE([Assignments], DimHousehold[final_segment] = "High-value Loyal", DimCampaign[campaign_type] = "TypeA"), 2389),
+            ("Filters", "Household filter leaves coupon configurations unchanged",
+                CALCULATE([Configured Coupons], DimHousehold[final_segment] = "High-value Loyal"), 1397),
+            ("Filters", "TypeA coupon configurations",
+                CALCULATE([Configured Coupons], DimCampaign[campaign_type] = "TypeA"), 987),
+            ("Filters", "TypeA does not filter household dimension",
+                CALCULATE([Households], DimCampaign[campaign_type] = "TypeA"), 2500),
+            ("Filters", "TypeB campaigns",
+                COUNTROWS(TypeBRows), 19),
+            ("Filters", "TypeB selected total at campaign 25",
+                MAXX(FILTER(TypeBRows, DimCampaign[campaign] = 25), [@total]), 454),
+            ("Filters", "TypeB rank of campaign 25",
+                MAXX(FILTER(TypeBRows, DimCampaign[campaign] = 25), [@rank]), 1),
+            ("Filters", "TypeB tied rank 5",
+                COUNTROWS(FILTER(TypeBRows, DimCampaign[campaign] IN {9,16} && [@rank] = 5)), 2),
+            ("Filters", "TypeB shares sum to one",
+                ROUND(SUMX(TypeBRows, [@share]), 8), 1),
+            ("Boundary", "Campaign 24 assignments",
+                CALCULATE([Assignments], DimCampaign[campaign] = 24), 100),
+            ("Boundary", "Campaign 24 paired count",
+                CALCULATE([Paired Assignments], DimCampaign[campaign] = 24), 0),
+            ("Boundary", "Campaign 24 full count",
+                CALCULATE([Complete Window Assignments], DimCampaign[campaign] = 24), 0),
+            ("Boundary", "Campaign 24 nonblank sales metrics",
+                NonBlank24, 0),
+            ("Boundary", "Households without assignments",
+                CALCULATE([Households], DimHousehold[has_assignment] = 0), 916),
+            ("Boundary", "Unexpected nonblank response rates without assignments",
+                CALCULATE(INT(NOT ISBLANK([Assignment Response Rate])) + INT(NOT ISBLANK([Household Response Rate])), DimHousehold[has_assignment] = 0), 0),
+            ("Boundary", "Rank is blank at grand total",
+                IF(ISBLANK([Campaign Redemption Rank]), 1, 0), 1),
+            ("Boundary", "Order is blank at grand total",
+                IF(ISBLANK([Campaign Redemption Order]), 1, 0), 1)
+        }
+    VAR ResultsQA =
+        SELECTCOLUMNS(
+            RawChecks, "Category", [Value1], "TestName", [Value2],
+            "Observed", [Value3], "Expected", [Value4],
+            "FailedFlag", IF([Value3] == [Value4], 0, 1)
+        )
+    VAR FormatQA =
+        SELECTCOLUMNS(
+            FILTER(INFO.VIEW.MEASURES(), [Table] = "_Measures"),
+            "MetricName", [Name],
+            "HasStatic", INT(LEN(TRIM(COALESCE([FormatString], ""))) > 0),
+            "HasDynamic", INT(LEN(TRIM(COALESCE([FormatStringDefinition], ""))) > 0)
+        )
+
+// 1. Numerical checks only
+EVALUATE
+ROW(
+    "Tested", COUNTROWS(ResultsQA),
+    "Passed", COUNTROWS(ResultsQA) - SUMX(ResultsQA, [FailedFlag]),
+    "Failed", SUMX(ResultsQA, [FailedFlag]),
+    "Status", IF(COUNTROWS(ResultsQA) = 24 && SUMX(ResultsQA, [FailedFlag]) = 0, "PASS", "REVIEW")
+)
+
+// 2. Exceptions only
+EVALUATE
+FILTER(ResultsQA, [FailedFlag] = 1)
+ORDER BY [Category], [TestName]
+
+// 3. Format metadata coverage only. Counts may overlap.
+EVALUATE
+ROW(
+    "Measures", COUNTROWS(FormatQA),
+    "Static", SUMX(FormatQA, [HasStatic]),
+    "Dynamic", SUMX(FormatQA, [HasDynamic]),
+    "Neither", COUNTROWS(FILTER(FormatQA, [HasStatic] + [HasDynamic] = 0)) + 0,
+    "ReviewNames", CONCATENATEX(FILTER(FormatQA, [HasStatic] + [HasDynamic] = 0), [MetricName], ", ")
+)
