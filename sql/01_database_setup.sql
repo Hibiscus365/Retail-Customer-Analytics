@@ -1,0 +1,15 @@
+CREATE DATABASE IF NOT EXISTS retail_analytics
+DEFAULT CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE retail_analytics;
+
+SHOW DATABASES;
+
+SELECT VERSION();
+
+SELECT DATABASE();
+
+SHOW VARIABLES LIKE 'local_infile';
+
+SHOW VARIABLES LIKE 'secure_file_priv';
